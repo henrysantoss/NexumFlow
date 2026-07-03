@@ -206,6 +206,7 @@ export default function App() {
 
 function DashboardScreen({ dashboard }: { dashboard: Dashboard }) {
   const current = dashboard.current;
+  const alerts = dashboard.alerts ?? [];
   const pie = [
     { name: 'Fixos', value: current.fixedExpenseCents, color: '#2563eb' },
     { name: 'Faturas', value: current.cardInvoiceCents, color: '#7c3aed' },
@@ -245,8 +246,8 @@ function DashboardScreen({ dashboard }: { dashboard: Dashboard }) {
       </Panel>
       <Panel title="Alertas">
         <div className="list">
-          {dashboard.alerts.length === 0 && <Empty text="Nada vencendo agora." />}
-          {dashboard.alerts.map((alert) => (
+          {alerts.length === 0 && <Empty text="Nada vencendo agora." />}
+          {alerts.map((alert) => (
             <div className={alert.overdue ? 'row danger-row' : 'row'} key={alert.itemId}>
               <Bell size={18} />
               <div>
@@ -664,7 +665,7 @@ function SettingsScreen({ dashboard, run }: { dashboard: Dashboard; run: Runner 
 type Runner = (action: () => Promise<unknown>, success?: string) => Promise<void>;
 
 function ForecastChart({ forecast }: { forecast: MonthlySummary[] }) {
-  const data = forecast.map((item) => ({
+  const data = (forecast ?? []).map((item) => ({
     month: monthLabel(item.month),
     entradas: item.totalIncomeCents,
     saidas: item.totalExpenseCents,
@@ -686,13 +687,14 @@ function ForecastChart({ forecast }: { forecast: MonthlySummary[] }) {
   );
 }
 
-function ItemList({ items, onPaid }: { items: SummaryItem[]; onPaid?: (item: SummaryItem) => Promise<void> }) {
-  if (items.length === 0) {
+function ItemList({ items, onPaid }: { items: SummaryItem[] | null | undefined; onPaid?: (item: SummaryItem) => Promise<void> }) {
+  const safeItems = items ?? [];
+  if (safeItems.length === 0) {
     return <Empty text="Nada cadastrado para este mês." />;
   }
   return (
     <div className="list">
-      {items.map((item) => (
+      {safeItems.map((item) => (
         <div className={item.overdue ? 'row danger-row' : 'row'} key={item.id}>
           <StatusDot status={item.status} />
           <div>

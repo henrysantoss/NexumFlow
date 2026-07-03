@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -50,6 +51,31 @@ func TestMonthlySummaryUsesActualFixedExpenseWhenConfirmed(t *testing.T) {
 	}
 	if summary.EstimatedExpenseCents != 0 {
 		t.Fatalf("confirmed actual value should not be estimated, got %d", summary.EstimatedExpenseCents)
+	}
+}
+
+func TestMonthlySummaryWithNoEntriesSerializesEmptyListsAsArrays(t *testing.T) {
+	s := newTestService(t)
+	summary, err := s.GetMonthlySummary("2026-07")
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload, err := json.Marshal(summary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !json.Valid(payload) {
+		t.Fatalf("expected valid JSON, got %s", payload)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal(payload, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if decoded["incomeItems"] == nil {
+		t.Fatalf("incomeItems must be an empty array, got null in %s", payload)
+	}
+	if decoded["expenseItems"] == nil {
+		t.Fatalf("expenseItems must be an empty array, got null in %s", payload)
 	}
 }
 

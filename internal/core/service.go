@@ -162,7 +162,11 @@ func (s *Service) GetMonthlySummary(month string) (MonthlySummary, error) {
 	if err != nil {
 		return MonthlySummary{}, err
 	}
-	summary := MonthlySummary{Month: month}
+	summary := MonthlySummary{
+		Month:        month,
+		IncomeItems:  []SummaryItem{},
+		ExpenseItems: []SummaryItem{},
+	}
 	if err := s.addSalary(month, settings, &summary); err != nil {
 		return MonthlySummary{}, err
 	}
