@@ -97,6 +97,50 @@ func (s *Service) SaveSettings(input SettingsInput) error {
 	return err
 }
 
+func (s *Service) ResetAllExceptPassword() error {
+	tx, err := s.db.BeginTx(s.ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			_ = tx.Rollback()
+		}
+	}()
+	statements := []string{
+		`DELETE FROM salary_overrides`,
+		`DELETE FROM income_extras`,
+		`DELETE FROM fixed_expense_months`,
+		`DELETE FROM fixed_expenses`,
+		`DELETE FROM card_invoices`,
+		`DELETE FROM installment_purchases`,
+		`DELETE FROM cards`,
+		`DELETE FROM loan_months`,
+		`DELETE FROM loans`,
+		`DELETE FROM one_off_expenses`,
+		`DELETE FROM backlog_tasks`,
+		`UPDATE settings SET salary_cents = 0, payday = 5, reminder_days = 5 WHERE id = 1`,
+	}
+	for _, statement := range statements {
+		if _, err = tx.ExecContext(s.ctx, statement); err != nil {
+			return err
+		}
+	}
+	defaultTasks := []BacklogTask{
+		{Title: "Orçamento por categoria", Description: "Criar limites mensais por categoria e alertar quando estiver perto de passar.", Priority: "alta", Status: "futuro"},
+		{Title: "Metas de reserva", Description: "Acompanhar objetivos de economia e quanto guardar por mês.", Priority: "media", Status: "futuro"},
+		{Title: "Backup automático local", Description: "Criar cópias periódicas em uma pasta escolhida.", Priority: "media", Status: "futuro"},
+		{Title: "Alertas com app fechado", Description: "Rodar lembretes por inicialização com Windows ou tarefa agendada.", Priority: "media", Status: "futuro"},
+		{Title: "Criptografia do banco", Description: "Proteger o SQLite com senha real e política de recuperação.", Priority: "baixa", Status: "futuro"},
+	}
+	for _, task := range defaultTasks {
+		if _, err = tx.ExecContext(s.ctx, `INSERT INTO backlog_tasks (title, description, priority, status) VALUES (?, ?, ?, ?)`, task.Title, task.Description, task.Priority, task.Status); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
 func hashPassword(password, salt string) (string, string, error) {
 	if salt == "" {
 		buf := make([]byte, 16)

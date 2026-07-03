@@ -134,6 +134,11 @@ func (s *Service) DeleteCard(id int64) error {
 	return err
 }
 
+func (s *Service) DeleteCardInvoice(cardID int64, month string) error {
+	_, err := s.db.ExecContext(s.ctx, `DELETE FROM card_invoices WHERE card_id = ? AND month = ?`, cardID, normalizeMonth(month))
+	return err
+}
+
 func (s *Service) SaveCardInvoice(input CardInvoiceInput) error {
 	item := CardInvoice(input)
 	if item.CardID == 0 || item.Month == "" || item.AmountCents < 0 {

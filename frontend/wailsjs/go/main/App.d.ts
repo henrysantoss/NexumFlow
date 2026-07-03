@@ -6,6 +6,8 @@ export function DeleteBacklogTask(arg1:number):Promise<void>;
 
 export function DeleteCard(arg1:number):Promise<void>;
 
+export function DeleteCardInvoice(arg1:number,arg2:string):Promise<void>;
+
 export function DeleteFixedExpense(arg1:number):Promise<void>;
 
 export function DeleteIncomeExtra(arg1:number):Promise<void>;
@@ -45,6 +47,8 @@ export function ListInstallmentPurchases():Promise<Array<core.InstallmentPurchas
 export function ListLoans():Promise<Array<core.Loan>>;
 
 export function ListOneOffExpenses(arg1:string):Promise<Array<core.OneOffExpense>>;
+
+export function ResetAllExceptPassword():Promise<void>;
 
 export function SaveBacklogTask(arg1:core.BacklogTaskInput):Promise<void>;
 

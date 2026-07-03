@@ -153,3 +153,54 @@ func TestBuildAlertsIncludesOverdueAndUpcomingItems(t *testing.T) {
 		t.Fatalf("expected first alert overdue, got %+v", alerts[0])
 	}
 }
+
+func TestResetAllExceptPasswordClearsDataAndKeepsLogin(t *testing.T) {
+	s := newTestService(t)
+	if err := s.Setup("1234"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveSettings(SettingsInput{SalaryCents: 500000, Payday: 7, ReminderDays: 9}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveCard(CardInput{Name: "Teste", DueDay: 10, Active: true}); err != nil {
+		t.Fatal(err)
+	}
+	cards, err := s.ListCards()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveCardInvoice(CardInvoiceInput{CardID: cards[0].ID, Month: "2026-07", AmountCents: 12345, Status: StatusConfirmed}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ResetAllExceptPassword(); err != nil {
+		t.Fatal(err)
+	}
+	unlocked, err := s.Unlock("1234")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !unlocked {
+		t.Fatal("expected password to keep working after reset")
+	}
+	settings, err := s.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings.SalaryCents != 0 || settings.Payday != 5 || settings.ReminderDays != 5 {
+		t.Fatalf("expected settings reset with password preserved, got %+v", settings)
+	}
+	cards, err = s.ListCards()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cards) != 0 {
+		t.Fatalf("expected cards cleared, got %d", len(cards))
+	}
+	backlog, err := s.ListBacklogTasks()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(backlog) == 0 {
+		t.Fatal("expected default backlog to be reseeded")
+	}
+}

@@ -3,6 +3,8 @@ import {
   Bell,
   CalendarDays,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   CircleDollarSign,
   ClipboardList,
   CreditCard,
@@ -12,8 +14,10 @@ import {
   Lock,
   PiggyBank,
   Plus,
+  RotateCcw,
   Save,
   Settings as SettingsIcon,
+  Trash2,
   WalletCards
 } from 'lucide-react';
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from 'react';
@@ -37,6 +41,24 @@ type Tab = 'dashboard' | 'month' | 'cards' | 'loans' | 'forecast' | 'backlog' | 
 
 const statusOptions: Status[] = ['previsto', 'confirmado', 'pago'];
 const today = () => new Date().toISOString().slice(0, 10);
+
+function monthKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function shiftMonth(month: string, offset: number): string {
+  const [year, value] = month.split('-').map(Number);
+  const date = new Date(year, value - 1 + offset, 1);
+  return monthKey(date);
+}
+
+function monthWindow(month: string): string[] {
+  return [-2, -1, 0, 1, 2].map((offset) => shiftMonth(month, offset));
+}
+
+function confirmAction(message: string): boolean {
+  return window.confirm(message);
+}
 
 export default function App() {
   const [booting, setBooting] = useState(true);
@@ -127,6 +149,8 @@ export default function App() {
     }
   }
 
+  const visibleMonths = useMemo(() => monthWindow(month), [month]);
+
   if (booting) {
     return <Splash text="Carregando NexumFlow..." />;
   }
@@ -186,7 +210,26 @@ export default function App() {
             <span className="eyebrow">Mês financeiro</span>
             <h1>{monthLabel(month)}</h1>
           </div>
-          <input type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
+          <div className="month-switcher" aria-label="Selecionar mês financeiro">
+            <button className="icon-button" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Mês anterior">
+              <ChevronLeft size={18} />
+            </button>
+            <div className="month-strip">
+              {visibleMonths.map((visibleMonth) => (
+                <button
+                  key={visibleMonth}
+                  className={visibleMonth === month ? 'month-chip active' : 'month-chip'}
+                  onClick={() => setMonth(visibleMonth)}
+                >
+                  {monthLabel(visibleMonth)}
+                </button>
+              ))}
+            </div>
+            <button className="icon-button" onClick={() => setMonth(shiftMonth(month, 1))} aria-label="Próximo mês">
+              <ChevronRight size={18} />
+            </button>
+            <button className="today-button" onClick={() => setMonth(currentMonth())}>Hoje</button>
+          </div>
         </header>
         {message && <Notice tone="success">{message}</Notice>}
         {error && <Notice tone="danger">{error}</Notice>}
@@ -328,6 +371,34 @@ function MonthScreen({ summary, month, run }: { summary: MonthlySummary; month: 
     }
   }
 
+  async function deleteItem(item: SummaryItem) {
+    if (item.kind === 'salary') {
+      return;
+    }
+    if (item.kind === 'card' && item.estimated) {
+      window.alert('Esta fatura foi projetada por compras parceladas. Exclua a compra parcelada na tela Cartões.');
+      return;
+    }
+    if (!confirmAction(`Excluir "${item.title}"?`)) {
+      return;
+    }
+    if (item.kind === 'extra') {
+      await run(() => api.deleteIncomeExtra(item.sourceId), 'Renda extra excluída.');
+    }
+    if (item.kind === 'fixed') {
+      await run(() => api.deleteFixedExpense(item.sourceId), 'Gasto fixo excluído.');
+    }
+    if (item.kind === 'card') {
+      await run(() => api.deleteCardInvoice(item.sourceId, month), 'Fatura excluída.');
+    }
+    if (item.kind === 'loan') {
+      await run(() => api.deleteLoan(item.sourceId), 'Empréstimo excluído.');
+    }
+    if (item.kind === 'oneoff') {
+      await run(() => api.deleteOneOffExpense(item.sourceId), 'Despesa avulsa excluída.');
+    }
+  }
+
   return (
     <div className="page-grid">
       <div className="stats-grid">
@@ -337,10 +408,10 @@ function MonthScreen({ summary, month, run }: { summary: MonthlySummary; month: 
         <Stat label="Estimado" value={brl(summary.estimatedExpenseCents)} />
       </div>
       <Panel title="Entradas">
-        <ItemList items={summary.incomeItems} />
+        <ItemList items={summary.incomeItems} onDelete={deleteItem} />
       </Panel>
       <Panel title="Compromissos do mês">
-        <ItemList items={summary.expenseItems} onPaid={markPaid} />
+        <ItemList items={summary.expenseItems} onPaid={markPaid} onDelete={deleteItem} />
       </Panel>
       <Panel title="Adicionar renda extra">
         <FormGrid onSubmit={saveExtra}>
@@ -424,6 +495,20 @@ function CardsScreen({ month, cards, purchases, run }: { month: string; cards: C
     event.currentTarget.reset();
   }
 
+  async function deleteCard(card: Card) {
+    if (!confirmAction(`Excluir o cartão "${card.name}" e suas faturas/parcelamentos?`)) {
+      return;
+    }
+    await run(() => api.deleteCard(card.id), 'Cartão excluído.');
+  }
+
+  async function deletePurchase(purchase: InstallmentPurchase) {
+    if (!confirmAction(`Excluir a compra parcelada "${purchase.description}"?`)) {
+      return;
+    }
+    await run(() => api.deleteInstallmentPurchase(purchase.id), 'Compra parcelada excluída.');
+  }
+
   return (
     <div className="page-grid">
       <Panel title="Cartões cadastrados">
@@ -433,6 +518,9 @@ function CardsScreen({ month, cards, purchases, run }: { month: string; cards: C
               <span style={{ background: card.color }} />
               <strong>{card.name}</strong>
               <small>{card.institution || 'Instituição personalizada'} • vence dia {card.dueDay}</small>
+              <button className="ghost danger-text" onClick={() => void deleteCard(card)}>
+                <Trash2 size={16} /> Excluir
+              </button>
             </div>
           ))}
           {cards.length === 0 && <Empty text="Cadastre seu primeiro cartão." />}
@@ -483,6 +571,9 @@ function CardsScreen({ month, cards, purchases, run }: { month: string; cards: C
                 <span>{purchase.installments}x de {brl(purchase.installmentCents)} desde {monthLabel(purchase.firstMonth)}</span>
               </div>
               <b>{brl(purchase.totalCents)}</b>
+              <button className="icon-button danger-icon" onClick={() => void deletePurchase(purchase)} aria-label={`Excluir ${purchase.description}`}>
+                <Trash2 size={16} />
+              </button>
             </div>
           ))}
           {purchases.length === 0 && <Empty text="Nenhuma compra parcelada." />}
@@ -510,6 +601,14 @@ function LoansScreen({ loans, run }: { loans: Loan[]; run: Runner }) {
     );
     event.currentTarget.reset();
   }
+
+  async function deleteLoan(loan: Loan) {
+    if (!confirmAction(`Excluir o empréstimo "${loan.lender}"?`)) {
+      return;
+    }
+    await run(() => api.deleteLoan(loan.id), 'Empréstimo excluído.');
+  }
+
   return (
     <div className="page-grid">
       <Panel title="Novo empréstimo">
@@ -534,6 +633,9 @@ function LoansScreen({ loans, run }: { loans: Loan[]; run: Runner }) {
                 <span>{loan.totalInstallments}x de {brl(loan.installmentCents)} • vence dia {loan.dueDay}</span>
               </div>
               <b>{loan.active ? 'Ativo' : 'Encerrado'}</b>
+              <button className="icon-button danger-icon" onClick={() => void deleteLoan(loan)} aria-label={`Excluir ${loan.lender}`}>
+                <Trash2 size={16} />
+              </button>
             </div>
           ))}
           {loans.length === 0 && <Empty text="Nenhum empréstimo cadastrado." />}
@@ -582,6 +684,14 @@ function BacklogScreen({ backlog, run }: { backlog: BacklogTask[]; run: Runner }
     );
     event.currentTarget.reset();
   }
+
+  async function deleteTask(task: BacklogTask) {
+    if (!confirmAction(`Excluir a tarefa "${task.title}"?`)) {
+      return;
+    }
+    await run(() => api.deleteBacklogTask(task.id), 'Tarefa excluída.');
+  }
+
   return (
     <div className="page-grid">
       <Panel title="Nova tarefa futura">
@@ -603,6 +713,9 @@ function BacklogScreen({ backlog, run }: { backlog: BacklogTask[]; run: Runner }
                 <span>{task.description}</span>
               </div>
               <b>{task.priority}</b>
+              <button className="icon-button danger-icon" onClick={() => void deleteTask(task)} aria-label={`Excluir ${task.title}`}>
+                <Trash2 size={16} />
+              </button>
             </div>
           ))}
         </div>
@@ -644,19 +757,57 @@ function SettingsScreen({ dashboard, run }: { dashboard: Dashboard; run: Runner 
       })
     );
   }
+
+  async function resetData() {
+    const confirmed = confirmAction('Resetar todos os dados do NexumFlow? Isso apaga salário, extras, gastos, cartões, faturas, parcelamentos, empréstimos, despesas e backlog. A senha local será mantida.');
+    if (!confirmed) {
+      return;
+    }
+    await run(api.resetAllExceptPassword, 'Dados resetados. A senha foi mantida.');
+  }
+
   return (
-    <div className="page-grid">
-      <Panel title="Renda e alertas">
-        <FormGrid onSubmit={saveSettings}>
-          <MoneyInput name="salary" placeholder="Salário mensal" defaultValue={(dashboard.settings.salaryCents / 100).toFixed(2)} />
-          <input name="payday" type="number" min={1} max={31} defaultValue={dashboard.settings.payday} />
-          <input name="reminderDays" type="number" min={0} defaultValue={dashboard.settings.reminderDays} />
-          <input name="password" type="password" placeholder="Nova senha local (opcional)" />
+    <div className="settings-layout">
+      <Panel title="Renda, vencimentos e segurança">
+        <p className="panel-description">Esses valores são usados como padrão para montar cada mês financeiro. Você pode mudar a senha preenchendo o campo de nova senha; se deixar vazio, a senha atual continua igual.</p>
+        <form className="settings-form" onSubmit={saveSettings}>
+          <label className="field-with-help">
+            Salário mensal
+            <MoneyInput name="salary" placeholder="Ex: 3500,00" defaultValue={(dashboard.settings.salaryCents / 100).toFixed(2)} />
+            <span>Valor fixo que entra automaticamente em todo mês.</span>
+          </label>
+          <label className="field-with-help">
+            Dia do salário
+            <input name="payday" type="number" min={1} max={31} defaultValue={dashboard.settings.payday} />
+            <span>Usado para mostrar quando a renda fixa entra no mês.</span>
+          </label>
+          <label className="field-with-help">
+            Avisar com quantos dias
+            <input name="reminderDays" type="number" min={0} defaultValue={dashboard.settings.reminderDays} />
+            <span>Itens vencendo nesse prazo aparecem no painel de alertas.</span>
+          </label>
+          <label className="field-with-help">
+            Nova senha local
+            <input name="password" type="password" placeholder="Deixe vazio para manter a atual" />
+            <span>Protege a abertura do app. O banco não é criptografado nesta versão.</span>
+          </label>
           <button className="primary"><Save size={16} />Salvar ajustes</button>
-        </FormGrid>
+        </form>
       </Panel>
       <Panel title="Banco de dados">
+        <p className="panel-description">Arquivo SQLite usado pelo aplicativo neste computador.</p>
         <p className="muted">{dashboard.settings.dataPath}</p>
+      </Panel>
+      <Panel title="Resetar dados">
+        <div className="danger-zone">
+          <div>
+            <strong>Apagar tudo menos a senha</strong>
+            <p>Remove todos os cadastros e lançamentos de teste: salário, extras, fixos, cartões, faturas, parcelamentos, empréstimos, despesas e backlog. A senha local continua funcionando.</p>
+          </div>
+          <button className="danger" onClick={() => void resetData()}>
+            <RotateCcw size={16} /> Resetar dados
+          </button>
+        </div>
       </Panel>
     </div>
   );
@@ -687,7 +838,15 @@ function ForecastChart({ forecast }: { forecast: MonthlySummary[] }) {
   );
 }
 
-function ItemList({ items, onPaid }: { items: SummaryItem[] | null | undefined; onPaid?: (item: SummaryItem) => Promise<void> }) {
+function ItemList({
+  items,
+  onPaid,
+  onDelete
+}: {
+  items: SummaryItem[] | null | undefined;
+  onPaid?: (item: SummaryItem) => Promise<void>;
+  onDelete?: (item: SummaryItem) => Promise<void>;
+}) {
   const safeItems = items ?? [];
   if (safeItems.length === 0) {
     return <Empty text="Nada cadastrado para este mês." />;
@@ -704,6 +863,11 @@ function ItemList({ items, onPaid }: { items: SummaryItem[] | null | undefined; 
           <b>{brl(item.amountCents)}</b>
           {onPaid && item.status !== 'pago' && ['fixed', 'card', 'loan'].includes(item.kind) && (
             <button className="ghost" onClick={() => void onPaid(item)}>Pago</button>
+          )}
+          {onDelete && item.kind !== 'salary' && (
+            <button className="icon-button danger-icon" onClick={() => void onDelete(item)} aria-label={`Excluir ${item.title}`}>
+              <Trash2 size={16} />
+            </button>
           )}
         </div>
       ))}

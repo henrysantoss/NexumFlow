@@ -97,6 +97,10 @@ func (a *App) DeleteCard(id int64) error {
 	return a.service.DeleteCard(id)
 }
 
+func (a *App) DeleteCardInvoice(cardID int64, month string) error {
+	return a.service.DeleteCardInvoice(cardID, month)
+}
+
 func (a *App) SaveCardInvoice(input core.CardInvoiceInput) error {
 	return a.service.SaveCardInvoice(input)
 }
@@ -163,4 +167,8 @@ func (a *App) ImportBackup() (string, error) {
 
 func (a *App) ExportMonthCSV(month string) (string, error) {
 	return a.service.ExportMonthCSV(month)
+}
+
+func (a *App) ResetAllExceptPassword() error {
+	return a.service.ResetAllExceptPassword()
 }

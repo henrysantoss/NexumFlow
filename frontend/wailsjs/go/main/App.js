@@ -10,6 +10,10 @@ export function DeleteCard(arg1) {
   return window['go']['main']['App']['DeleteCard'](arg1);
 }
 
+export function DeleteCardInvoice(arg1, arg2) {
+  return window['go']['main']['App']['DeleteCardInvoice'](arg1, arg2);
+}
+
 export function DeleteFixedExpense(arg1) {
   return window['go']['main']['App']['DeleteFixedExpense'](arg1);
 }
@@ -88,6 +92,10 @@ export function ListLoans() {
 
 export function ListOneOffExpenses(arg1) {
   return window['go']['main']['App']['ListOneOffExpenses'](arg1);
+}
+
+export function ResetAllExceptPassword() {
+  return window['go']['main']['App']['ResetAllExceptPassword']();
 }
 
 export function SaveBacklogTask(arg1) {

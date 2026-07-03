@@ -41,19 +41,28 @@ export const api = {
   saveFixedExpenseMonth: (input: unknown) => call<void>('SaveFixedExpenseMonth', input),
   listCards: () => call<Card[]>('ListCards'),
   saveCard: (input: unknown) => call<void>('SaveCard', input),
+  deleteCard: (id: number) => call<void>('DeleteCard', id),
   saveCardInvoice: (input: unknown) => call<void>('SaveCardInvoice', input),
+  deleteCardInvoice: (cardId: number, month: string) => call<void>('DeleteCardInvoice', cardId, month),
   listInstallmentPurchases: () => call<InstallmentPurchase[]>('ListInstallmentPurchases'),
   saveInstallmentPurchase: (input: unknown) => call<void>('SaveInstallmentPurchase', input),
+  deleteInstallmentPurchase: (id: number) => call<void>('DeleteInstallmentPurchase', id),
   listLoans: () => call<Loan[]>('ListLoans'),
   saveLoan: (input: unknown) => call<void>('SaveLoan', input),
   saveLoanMonth: (input: unknown) => call<void>('SaveLoanMonth', input),
+  deleteLoan: (id: number) => call<void>('DeleteLoan', id),
   listBacklogTasks: () => call<BacklogTask[]>('ListBacklogTasks'),
   saveBacklogTask: (input: unknown) => call<void>('SaveBacklogTask', input),
+  deleteBacklogTask: (id: number) => call<void>('DeleteBacklogTask', id),
   exportBackup: () => call<string>('ExportBackup'),
   importBackup: () => call<string>('ImportBackup'),
   exportMonthCSV: (month: string) => call<string>('ExportMonthCSV', month),
   saveIncomeExtra: (input: unknown) => call<void>('SaveIncomeExtra', input),
-  saveOneOffExpense: (input: unknown) => call<void>('SaveOneOffExpense', input)
+  deleteIncomeExtra: (id: number) => call<void>('DeleteIncomeExtra', id),
+  deleteFixedExpense: (id: number) => call<void>('DeleteFixedExpense', id),
+  saveOneOffExpense: (input: unknown) => call<void>('SaveOneOffExpense', input),
+  deleteOneOffExpense: (id: number) => call<void>('DeleteOneOffExpense', id),
+  resetAllExceptPassword: () => call<void>('ResetAllExceptPassword')
 };
 
 export function centsFromInput(value: FormDataEntryValue | null): number {
@@ -62,7 +71,8 @@ export function centsFromInput(value: FormDataEntryValue | null): number {
 }
 
 export function currentMonth(): string {
-  return new Date().toISOString().slice(0, 7);
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
 
 export function brl(cents: number): string {
